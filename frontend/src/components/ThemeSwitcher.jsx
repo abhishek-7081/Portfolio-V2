@@ -1,5 +1,6 @@
 import React from 'react';
 import { Sun, Moon, Palette } from 'lucide-react';
+import { motion as Motion } from 'motion/react';
 import { useTheme } from '../context/ThemeContext';
 
 const ThemeSwitcher = () => {
@@ -7,53 +8,83 @@ const ThemeSwitcher = () => {
 
   const themes = [
     { id: 'light', icon: Sun, label: 'Light' },
-    { id: 'dark', icon: Moon, label: 'Dark' },
+    { id: 'dark', icon: Moon, label: 'Dark Slate' },
     { id: 'navy', icon: Palette, label: 'Navy' }
   ];
 
   return (
-    <div className="theme-switcher">
-      {themes.map(({ id, icon: Icon, label }) => (
-        <button
-          key={id}
-          className={`theme-btn ${theme === id ? 'active' : ''}`}
-          onClick={() => changeTheme(id)}
-          aria-label={`${label} theme`}
-          title={`${label} theme`}
-        >
-          <Icon size={16} />
-        </button>
-      ))}
+    <div className="theme-switcher" role="group" aria-label="Theme selector">
+      {themes.map((item) => {
+        const isActive = theme === item.id;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={`theme-btn ${isActive ? 'active' : ''}`}
+            onClick={() => changeTheme(item.id)}
+            aria-label={`${item.label} theme`}
+            aria-pressed={isActive}
+            title={`${item.label} theme`}
+          >
+            {isActive && (
+              <Motion.span
+                layoutId="active-theme-pill"
+                className="theme-btn-pill"
+                transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+              />
+            )}
+            <span className="theme-btn-icon">
+              {React.createElement(item.icon, { size: 15 })}
+            </span>
+          </button>
+        );
+      })}
       <style>{`
         .theme-switcher {
-          display: flex;
+          display: inline-flex;
+          align-items: center;
           background: var(--input-bg);
-          border-radius: 24px;
+          border-radius: 999px;
           padding: 4px;
-          gap: 4px;
+          gap: 3px;
           border: 1px solid var(--glass-border);
-          backdrop-filter: blur(10px);
+          backdrop-filter: blur(12px);
+          -webkit-backdrop-filter: blur(12px);
+          box-shadow: inset 0 1px 0 var(--glass-highlight);
         }
         .theme-btn {
+          position: relative;
           background: transparent;
           border: none;
-          padding: 6px 10px;
-          border-radius: 20px;
+          width: 32px;
+          height: 30px;
+          border-radius: 999px;
           color: var(--text-muted);
           cursor: pointer;
-          display: flex;
+          display: inline-flex;
           align-items: center;
           justify-content: center;
-          transition: var(--transition);
+          transition: color 0.2s ease;
         }
         .theme-btn:hover {
           color: var(--primary);
-          background: var(--glass-bg);
         }
         .theme-btn.active {
-          color: white; /* Important for contrast against primary bg */
-          background: var(--primary);
-          box-shadow: 0 2px 10px var(--primary-glow);
+          color: #ffffff;
+        }
+        .theme-btn-pill {
+          position: absolute;
+          inset: 0;
+          border-radius: 999px;
+          background: linear-gradient(135deg, var(--primary), var(--secondary));
+          box-shadow: 0 4px 14px var(--primary-glow);
+        }
+        .theme-btn-icon {
+          position: relative;
+          z-index: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
       `}</style>
     </div>

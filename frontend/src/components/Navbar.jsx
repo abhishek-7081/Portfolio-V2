@@ -1,63 +1,237 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { AnimatePresence, motion as Motion } from 'motion/react';
 import '../styles/global.css';
 import ThemeSwitcher from './ThemeSwitcher';
+import { EASE_PREMIUM } from '../lib/motionConfig';
 
-const Navbar = ({ socialLinks }) => {
+const SECTION_ITEMS = [
+  { id: 'home', label: 'Home' },
+  { id: 'about', label: 'About' },
+  { id: 'skills', label: 'Skills' },
+  { id: 'projects', label: 'Projects' },
+  { id: 'certificates', label: 'Certificates' },
+  { id: 'contact', label: 'Contact' }
+];
+
+const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [activeSection, setActiveSection] = useState('home');
+  const location = useLocation();
+  const navigate = useNavigate();
+
+  const isTimelinePage = location.pathname === '/timeline';
 
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 50);
+      setScrolled(window.scrollY > 36);
     };
-    window.addEventListener('scroll', handleScroll);
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  const toggleMenu = () => setIsOpen(!isOpen);
+  useEffect(() => {
+    if (isTimelinePage) return undefined;
+
+    const sectionEls = SECTION_ITEMS
+      .map((item) => document.getElementById(item.id))
+      .filter(Boolean);
+
+    if (sectionEls.length === 0) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            setActiveSection(entry.target.id);
+          }
+        });
+      },
+      { rootMargin: '-35% 0px -50% 0px', threshold: 0.01 }
+    );
+
+    sectionEls.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [isTimelinePage]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') setIsOpen(false);
+    };
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const handleSectionClick = (e, sectionId) => {
+    e.preventDefault();
+    setIsOpen(false);
+
+    if (location.pathname !== '/') {
+      navigate(`/#${sectionId}`);
+      return;
+    }
+
+    const target = document.getElementById(sectionId);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setActiveSection(sectionId);
+    }
+  };
 
   return (
-    <nav className={`navbar-container ${scrolled ? 'scrolled' : ''}`}>
-      <div className="navbar-capsule glass-card">
-        <div className="nav-brand">
-          <a href="#home" className="gradient-text">Abhishek.</a>
+    <>
+      <nav className={`navbar-container ${scrolled ? 'scrolled' : ''}`} aria-label="Primary navigation">
+        <div className="navbar-capsule">
+          <div className="nav-brand">
+            <Link
+              to="/"
+              className="gradient-text"
+              onClick={(e) => {
+                if (location.pathname === '/') {
+                  handleSectionClick(e, 'home');
+                }
+              }}
+            >
+              Abhishek.
+            </Link>
+          </div>
+
+          {/* Desktop Links */}
+          <ul className="nav-links desktop-only">
+            {SECTION_ITEMS.map((item) => {
+              const isActive = !isTimelinePage && activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <a
+                    href={`/#${item.id}`}
+                    className={`nav-link-item ${isActive ? 'is-active' : ''}`}
+                    onClick={(e) => handleSectionClick(e, item.id)}
+                  >
+                    {isActive && (
+                      <Motion.span
+                        layoutId="nav-active-pill"
+                        className="nav-active-pill"
+                        transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                      />
+                    )}
+                    <span className="nav-link-label">{item.label}</span>
+                  </a>
+                </li>
+              );
+            })}
+            <li>
+              <Link
+                to="/timeline"
+                className={`nav-link-item ${isTimelinePage ? 'is-active' : ''}`}
+              >
+                {isTimelinePage && (
+                  <Motion.span
+                    layoutId="nav-active-pill"
+                    className="nav-active-pill"
+                    transition={{ type: 'spring', stiffness: 360, damping: 30 }}
+                  />
+                )}
+                <span className="nav-link-label">Timeline</span>
+              </Link>
+            </li>
+          </ul>
+
+          {/* Action Controls */}
+          <div className="nav-actions">
+            <ThemeSwitcher />
+            <button
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setIsOpen((prev) => !prev)}
+              aria-label={isOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={isOpen}
+            >
+              {isOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+          </div>
         </div>
+      </nav>
 
-        {/* Desktop Links */}
-        <ul className="nav-links desktop-only">
-          <li><a href="#home">Home</a></li>
-          <li><a href="#about">About</a></li>
-          <li><a href="#skills">Skills</a></li>
-          <li><a href="#projects">Projects</a></li>
-          <li><a href="#certificates">Certificates</a></li>
-          <li><a href="#contact">Contact</a></li>
-          {/* <li><a href="/admin" className="admin-btn">Admin</a></li> */}
-        </ul>
+      {/* Mobile Drawer */}
+      <AnimatePresence>
+        {isOpen && (
+          <Motion.div
+            className="mobile-nav-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            onClick={() => setIsOpen(false)}
+          >
+            <Motion.aside
+              className="mobile-nav"
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ duration: 0.34, ease: EASE_PREMIUM }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="mobile-nav-header">
+                <span className="gradient-text" style={{ fontWeight: 800, fontSize: '1.25rem' }}>
+                  Navigation
+                </span>
+                <button
+                  type="button"
+                  className="close-mobile-btn"
+                  onClick={() => setIsOpen(false)}
+                  aria-label="Close menu"
+                >
+                  <X size={24} />
+                </button>
+              </div>
 
-        {/* Action Controls */}
-        <div className="nav-actions">
-          <ThemeSwitcher />
-          {/* Mobile Toggle */}
-          <button className="mobile-menu-toggle" onClick={toggleMenu} aria-label="Toggle menu">
-            {isOpen ? <X size={28} /> : <Menu size={28} />}
-          </button>
-        </div>
-      </div>
-
-      {/* Mobile Links */}
-      <div className={`mobile-nav ${isOpen ? 'open' : ''}`}>
-        <button className="close-mobile-btn" onClick={toggleMenu}><X size={32} /></button>
-        <ul className="mobile-links">
-          <li><a href="#home" onClick={toggleMenu}>Home</a></li>
-          <li><a href="#about" onClick={toggleMenu}>About</a></li>
-          <li><a href="#skills" onClick={toggleMenu}>Skills</a></li>
-          <li><a href="#projects" onClick={toggleMenu}>Projects</a></li>
-          <li><a href="#certificates" onClick={toggleMenu}>Certificates</a></li>
-          <li><a href="#contact" onClick={toggleMenu}>Contact</a></li>
-          {/* <li><a href="/admin" className="admin-btn" onClick={toggleMenu}>Admin Panel</a></li> */}
-        </ul>
-      </div>
+              <ul className="mobile-links">
+                {SECTION_ITEMS.map((item, idx) => (
+                  <Motion.li
+                    key={item.id}
+                    initial={{ opacity: 0, x: 18 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.04 * idx, duration: 0.3 }}
+                  >
+                    <a
+                      href={`/#${item.id}`}
+                      className={!isTimelinePage && activeSection === item.id ? 'active' : ''}
+                      onClick={(e) => handleSectionClick(e, item.id)}
+                    >
+                      {item.label}
+                    </a>
+                  </Motion.li>
+                ))}
+                <Motion.li
+                  initial={{ opacity: 0, x: 18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: 0.26, duration: 0.3 }}
+                >
+                  <Link
+                    to="/timeline"
+                    className={isTimelinePage ? 'active' : ''}
+                    onClick={() => setIsOpen(false)}
+                  >
+                    Timeline
+                  </Link>
+                </Motion.li>
+              </ul>
+            </Motion.aside>
+          </Motion.div>
+        )}
+      </AnimatePresence>
 
       <style>{`
         .navbar-container {
@@ -67,130 +241,180 @@ const Navbar = ({ socialLinks }) => {
           width: 100%;
           display: flex;
           justify-content: center;
-          padding: 1.5rem 2rem;
-          z-index: 1000;
-          transition: all 0.4s cubic-bezier(0.165, 0.84, 0.44, 1);
+          padding: 1.15rem 1.5rem;
+          z-index: 1200;
+          transition: padding 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+          pointer-events: none;
         }
 
         .navbar-container.scrolled {
-          padding: 1rem 2rem;
+          padding: 0.75rem 1.5rem;
         }
 
         .navbar-capsule {
+          pointer-events: auto;
           width: 100%;
           max-width: 1200px;
           display: flex;
           align-items: center;
           justify-content: space-between;
-          padding: 0.75rem 2rem;
-          border-radius: 50px !important;
-          background: var(--nav-bg) !important;
-          border: 1px solid var(--nav-border) !important;
-          box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
-          transition: all 0.4s ease;
+          gap: 1rem;
+          padding: 0.68rem 1.4rem;
+          border-radius: 999px;
+          background: var(--nav-bg);
+          backdrop-filter: blur(18px);
+          -webkit-backdrop-filter: blur(18px);
+          border: 1px solid var(--nav-border);
+          box-shadow: var(--glass-shadow);
+          transition: background 0.35s ease, box-shadow 0.35s ease, padding 0.35s ease;
         }
 
         .navbar-container.scrolled .navbar-capsule {
-          background: var(--nav-scrolled-bg) !important;
-          backdrop-filter: blur(15px);
-          box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+          background: var(--nav-scrolled-bg);
+          box-shadow: var(--glass-shadow-hover);
         }
 
         .nav-brand a {
-          font-size: 1.5rem;
+          font-family: 'Plus Jakarta Sans', sans-serif;
+          font-size: 1.42rem;
           font-weight: 800;
-          letter-spacing: -1px;
+          letter-spacing: -0.04em;
         }
 
         .nav-links {
           display: flex;
           align-items: center;
-          gap: 2rem;
+          gap: 0.35rem;
           list-style: none;
         }
 
-        .nav-links a {
+        .nav-link-item {
+          position: relative;
+          display: inline-flex;
+          align-items: center;
+          padding: 0.48rem 0.9rem;
+          border-radius: 999px;
           color: var(--text-muted);
           font-weight: 500;
-          font-size: 0.95rem;
-          transition: var(--transition);
+          font-size: 0.92rem;
+          transition: color 0.22s ease;
         }
 
-        .nav-links a:hover {
-          color: var(--primary);
+        .nav-link-item:hover {
+          color: var(--text-main);
         }
 
-        .admin-btn {
-          background: var(--primary);
-          color: white !important;
-          padding: 0.5rem 1.2rem;
-          border-radius: 25px;
-          font-weight: 600 !important;
+        .nav-link-item.is-active {
+          color: var(--text-main);
+          font-weight: 600;
+        }
+
+        .nav-active-pill {
+          position: absolute;
+          inset: 0;
+          border-radius: 999px;
+          background: var(--tag-bg);
+          border: 1px solid var(--tag-border);
+          box-shadow: inset 0 1px 0 var(--glass-highlight);
+        }
+
+        .nav-link-label {
+          position: relative;
+          z-index: 1;
         }
 
         .nav-actions {
           display: flex;
           align-items: center;
-          gap: 1.5rem;
+          gap: 0.85rem;
         }
 
         .mobile-menu-toggle {
           display: none;
-          background: none;
-          border: none;
+          background: var(--surface-subtle);
+          border: 1px solid var(--glass-border);
           color: var(--text-main);
+          width: 40px;
+          height: 40px;
+          border-radius: 50%;
+          align-items: center;
+          justify-content: center;
           cursor: pointer;
+          transition: var(--transition);
+        }
+
+        .mobile-menu-toggle:hover {
+          border-color: var(--primary);
+          color: var(--primary);
+        }
+
+        .mobile-nav-backdrop {
+          position: fixed;
+          inset: 0;
+          background: var(--modal-overlay);
+          backdrop-filter: blur(8px);
+          -webkit-backdrop-filter: blur(8px);
+          z-index: 2200;
+          display: flex;
+          justify-content: flex-end;
         }
 
         .mobile-nav {
-          position: fixed;
-          top: 0;
-          right: -100%;
-          width: 75%;
-          height: 75vh;
-          background: transparent opacity(0.8);
-          // background: var(--mobile-nav-bg);
-          backdrop-filter: blur(20px);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          transition: all 0.5s cubic-bezier(0.77, 0, 0.175, 1);
-          z-index: 2000;
-          border-radius: 50px 50px 50px 50px;    }
-
-        .mobile-nav.open {
-          right: 0;
-        }
-
-        .close-mobile-btn {
-          position: absolute;
-          top: 2rem;
-          right: 2rem;
-          background: none;
-          border: none;
-          color: var(--text-main);
-          cursor: pointer;
-        }
-
-        .mobile-links {
-          list-style: none;
-          text-align: center;
+          width: min(84vw, 340px);
+          height: 100%;
+          background: var(--mobile-nav-bg);
+          border-left: 1px solid var(--glass-border);
+          box-shadow: var(--glass-shadow-hover);
+          padding: 1.75rem;
           display: flex;
           flex-direction: column;
           gap: 2rem;
         }
 
-        .mobile-links a {
-          color: var(--text-main);
-          font-size: 2rem;
-          font-weight: 700;
-          transition: transform 0.3s ease;
-          display: block;
+        .mobile-nav-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          padding-bottom: 1rem;
+          border-bottom: 1px solid var(--glass-border);
         }
 
-        .mobile-links a:hover {
+        .close-mobile-btn {
+          background: var(--surface-subtle);
+          border: 1px solid var(--glass-border);
+          color: var(--text-main);
+          width: 38px;
+          height: 38px;
+          border-radius: 50%;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+        }
+
+        .mobile-links {
+          list-style: none;
+          display: flex;
+          flex-direction: column;
+          gap: 0.6rem;
+        }
+
+        .mobile-links a {
+          display: block;
+          padding: 0.9rem 1.15rem;
+          border-radius: 14px;
+          color: var(--text-secondary);
+          font-size: 1.15rem;
+          font-weight: 600;
+          border: 1px solid transparent;
+          transition: var(--transition);
+        }
+
+        .mobile-links a:hover,
+        .mobile-links a.active {
+          background: var(--tag-bg);
+          border-color: var(--tag-border);
           color: var(--primary);
-          transform: scale(1.1);
         }
 
         @media (max-width: 992px) {
@@ -198,17 +422,17 @@ const Navbar = ({ socialLinks }) => {
             display: none;
           }
           .mobile-menu-toggle {
-            display: block;
+            display: inline-flex;
           }
           .navbar-container {
-            padding: 1rem;
+            padding: 0.85rem 1rem;
           }
           .navbar-capsule {
-            padding: 0.5rem 1.5rem;
+            padding: 0.58rem 1rem;
           }
         }
       `}</style>
-    </nav>
+    </>
   );
 };
 

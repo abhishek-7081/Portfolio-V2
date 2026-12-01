@@ -64,7 +64,7 @@ const AdminSettings = () => {
       const updatedInfo = await api.updatePortfolioInfo(formData, session.access_token);
       setFormData(normalizePortfolioInfo(updatedInfo));
       alert('Settings updated successfully!');
-    } catch (error) {
+    } catch {
       alert('Error updating settings');
     } finally {
       setSaving(false);

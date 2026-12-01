@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import Hero from '../components/Hero';
 import AboutMe from '../components/AboutMe';
@@ -6,8 +7,10 @@ import Skills from '../components/Skills';
 import Projects from '../components/Projects';
 import Certificates from '../components/Certificates';
 import Contact from '../components/Contact';
-import { api } from '../api/portfolioApi';
+import Footer from '../components/Footer';
 import Loader from '../components/Loader';
+import { AmbientBackdrop, PageTransition, ScrollProgressBar } from '../components/MotionPrimitives';
+import { api } from '../api/portfolioApi';
 import { normalizePortfolioInfo } from '../lib/portfolioInfo';
 import '../styles/global.css';
 
@@ -18,32 +21,59 @@ const Home = () => {
     info: null
   });
   const [loading, setLoading] = useState(true);
+  const location = useLocation();
 
   useEffect(() => {
+    let active = true;
+
     const fetchData = async () => {
       try {
         const [projects, certificates, info] = await Promise.all([
-          api.getProjects(),
-          api.getCertificates(),
-          api.getPortfolioInfo()
+          api.getProjects().catch(() => []),
+          api.getCertificates().catch(() => []),
+          api.getPortfolioInfo().catch(() => ({}))
         ]);
-        setPortfolioData({ projects, certificates, info: normalizePortfolioInfo(info) });
+        if (!active) return;
+        setPortfolioData({
+          projects: Array.isArray(projects) ? projects : [],
+          certificates: Array.isArray(certificates) ? certificates : [],
+          info: normalizePortfolioInfo(info)
+        });
       } catch (error) {
         console.error('Error fetching portfolio data:', error);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
+
     fetchData();
+    return () => {
+      active = false;
+    };
   }, []);
+
+  useEffect(() => {
+    if (loading || !location.hash) return undefined;
+    const id = location.hash.replace('#', '');
+    const timer = window.setTimeout(() => {
+      const target = document.getElementById(id);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }, 120);
+
+    return () => window.clearTimeout(timer);
+  }, [loading, location.hash]);
 
   if (loading) {
     return <Loader variant="home" />;
   }
 
   return (
-    <div className="home-container">
-      <Navbar socialLinks={portfolioData.info?.social_links} />
+    <PageTransition className="home-container">
+      <ScrollProgressBar />
+      <AmbientBackdrop />
+      <Navbar />
       <main>
         <Hero info={portfolioData.info} />
         <AboutMe
@@ -58,10 +88,8 @@ const Home = () => {
         <Certificates certificates={portfolioData.certificates} />
         <Contact info={portfolioData.info} />
       </main>
-      <footer className="footer">
-        <p>&copy; {new Date().getFullYear()} Abhishek Tripathi. All rights reserved.</p>
-      </footer>
-    </div>
+      <Footer />
+    </PageTransition>
   );
 };
 

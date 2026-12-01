@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, Mail, MapPin, Send, CheckCircle, Phone } from 'lucide-react';
+import { AlertCircle, CheckCircle, Mail, MapPin, Phone, Send } from 'lucide-react';
 import { FaGithub, FaInstagram, FaLinkedinIn, FaXTwitter } from 'react-icons/fa6';
+import { MagneticWrapper, RevealBlock, SplitHeadline } from './MotionPrimitives';
 import '../styles/global.css';
 
 const Contact = ({ info }) => {
@@ -18,7 +19,7 @@ const Contact = ({ info }) => {
           label: 'GitHub',
           href: info?.social_links?.github,
           Icon: FaGithub,
-          color: '#F8FAFC'
+          color: 'var(--text-main)'
         },
         {
           id: 'linkedin',
@@ -67,7 +68,7 @@ const Contact = ({ info }) => {
       } else {
         setSubmitStatus('error');
       }
-    } catch (error) {
+    } catch {
       setSubmitStatus('error');
     } finally {
       setIsSubmitting(false);
@@ -75,18 +76,21 @@ const Contact = ({ info }) => {
   };
 
   return (
-    <section id="contact" className="contact-section fade-in">
+    <section id="contact" className="contact-section">
       <div className="container">
-        <h2 className="section-title">Get In Touch</h2>
-        <p className="contact-subtitle">
-          Have a project in mind or just want to say hi? My inbox is always open!
-        </p>
+        <div className="section-header-group">
+          <span className="section-eyebrow">05 / Connect</span>
+          <SplitHeadline text="Get In Touch" as="h2" className="section-title" />
+          <p className="section-lead">
+            Have a project in mind or just want to say hi? My inbox is always open!
+          </p>
+        </div>
 
         <div className="contact-grid">
-          <div className="contact-info-cards">
+          <RevealBlock className="contact-info-cards" delay={0.05}>
             <div className="contact-info-card glass-card">
-              <div className="icon-box primary-glow">
-                <Mail color="var(--primary)" size={28} />
+              <div className="icon-box">
+                <Mail color="var(--primary)" size={24} />
               </div>
               <div>
                 <h4>Email Me</h4>
@@ -97,8 +101,8 @@ const Contact = ({ info }) => {
             </div>
 
             <div className="contact-info-card glass-card">
-              <div className="icon-box secondary-glow">
-                <MapPin color="var(--secondary)" size={28} />
+              <div className="icon-box icon-box--secondary">
+                <MapPin color="var(--secondary)" size={24} />
               </div>
               <div>
                 <h4>Location</h4>
@@ -107,29 +111,33 @@ const Contact = ({ info }) => {
             </div>
 
             <div className="contact-info-card glass-card">
-              <div className="icon-box primary-glow">
-                <Phone color="var(--primary)" size={28} />
+              <div className="icon-box">
+                <Phone color="var(--primary)" size={24} />
               </div>
               <div>
-                <h4>Let&apos;s Chat</h4>
-                <div className="social-icons">
-                  {socialLinks.map(({ id, label, href, Icon, color }) => (
-                    <a key={id} href={href} target="_blank" rel="noopener noreferrer" title={label}>
-                      <Icon color={color} size={22} />
-                    </a>
-                  ))}
-                </div>
+                <h4>Let&apos;s Connect</h4>
+                {socialLinks.length > 0 ? (
+                  <div className="social-icons">
+                    {socialLinks.map((item) => (
+                      <a key={item.id} href={item.href} target="_blank" rel="noopener noreferrer" title={item.label} aria-label={item.label}>
+                        {React.createElement(item.Icon, { color: item.color, size: 19 })}
+                      </a>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="contact-muted-note">Open for opportunities &amp; collaborations</p>
+                )}
               </div>
             </div>
-          </div>
+          </RevealBlock>
 
-          <div className="contact-form-wrapper glass-card">
+          <RevealBlock className="contact-form-wrapper glass-card" delay={0.14}>
             {submitStatus === 'success' ? (
               <div className="success-message">
-                <CheckCircle size={60} color="#10b981" />
+                <CheckCircle size={56} color="#10b981" />
                 <h3>Message Sent!</h3>
                 <p>Thank you for reaching out. I&apos;ll get back to you as soon as possible.</p>
-                <button className="btn btn-primary" onClick={() => setSubmitStatus(null)}>
+                <button type="button" className="btn btn-primary" onClick={() => setSubmitStatus(null)}>
                   Send Another
                 </button>
               </div>
@@ -137,23 +145,24 @@ const Contact = ({ info }) => {
               <form onSubmit={onSubmit} className="contact-form-main">
                 <div className="form-row">
                   <div className="form-group">
-                    <label>Full Name</label>
-                    <input type="text" name="name" className="form-input" placeholder="Abhi" required />
+                    <label htmlFor="contact-name">Full Name</label>
+                    <input id="contact-name" type="text" name="name" className="form-input" placeholder="Abhi" required />
                   </div>
                   <div className="form-group">
-                    <label>Email Address</label>
-                    <input type="email" name="email" className="form-input" placeholder="abhi@gmail.com" required />
+                    <label htmlFor="contact-email">Email Address</label>
+                    <input id="contact-email" type="email" name="email" className="form-input" placeholder="abhi@gmail.com" required />
                   </div>
                 </div>
 
                 <div className="form-group">
-                  <label>Subject</label>
-                  <input type="text" name="subject" className="form-input" placeholder="Project Inquiry" required />
+                  <label htmlFor="contact-subject">Subject</label>
+                  <input id="contact-subject" type="text" name="subject" className="form-input" placeholder="Project Inquiry" required />
                 </div>
 
                 <div className="form-group">
-                  <label>Your Message</label>
+                  <label htmlFor="contact-message">Your Message</label>
                   <textarea
+                    id="contact-message"
                     name="message"
                     className="form-textarea"
                     placeholder="Tell me about your project..."
@@ -162,75 +171,86 @@ const Contact = ({ info }) => {
                   />
                 </div>
 
-                <button type="submit" className="btn btn-primary submit-btn" disabled={isSubmitting}>
-                  {isSubmitting ? (
-                    'Sending...'
-                  ) : (
-                    <>
-                      Send Message <Send size={18} />
-                    </>
-                  )}
-                </button>
+                <MagneticWrapper className="submit-btn-wrap">
+                  <button type="submit" className="btn btn-primary submit-btn" disabled={isSubmitting}>
+                    {isSubmitting ? (
+                      'Sending...'
+                    ) : (
+                      <>
+                        <span>Send Message</span>
+                        <Send size={17} />
+                      </>
+                    )}
+                  </button>
+                </MagneticWrapper>
 
                 {submitStatus === 'error' && (
                   <p className="error-text">
-                    <AlertCircle size={16} /> Opps! Something went wrong. Please try again.
+                    <AlertCircle size={16} /> Oops! Something went wrong. Please try again.
                   </p>
                 )}
               </form>
             )}
-          </div>
+          </RevealBlock>
         </div>
       </div>
 
       <style>{`
         .contact-grid {
           display: grid;
-          grid-template-columns: 1fr 1.5fr;
+          grid-template-columns: 1fr 1.45fr;
           gap: 2rem;
-          margin-top: 3rem;
         }
 
         .contact-info-cards {
           display: flex;
           flex-direction: column;
-          gap: 1.5rem;
+          gap: 1.35rem;
         }
 
         .contact-info-card {
           display: flex;
           align-items: center;
-          gap: 2rem;
-          padding: 2rem !important;
+          gap: 1.35rem;
+          padding: 1.6rem !important;
         }
 
         .icon-box {
-          width: 60px;
-          height: 60px;
+          width: 56px;
+          height: 56px;
+          flex-shrink: 0;
           border-radius: 16px;
           display: flex;
           align-items: center;
           justify-content: center;
-          background: rgba(255, 255, 255, 0.05);
+          background: var(--tag-bg);
+          border: 1px solid var(--tag-border);
+        }
+
+        .icon-box--secondary {
+          background: rgba(var(--secondary-rgb), 0.12);
+          border-color: rgba(var(--secondary-rgb), 0.25);
         }
 
         .contact-info-card h4 {
-          font-size: 1rem;
+          font-size: 0.78rem;
           color: var(--text-muted);
           text-transform: uppercase;
-          letter-spacing: 1.5px;
-          margin-bottom: 0.5rem;
+          letter-spacing: 0.12em;
+          margin-bottom: 0.35rem;
         }
 
         .contact-info-card p,
-        .contact-link-value,
-        .contact-info-card .social-icons {
-          font-size: 1.1rem;
+        .contact-link-value {
+          font-size: 1.05rem;
           font-weight: 500;
+          color: var(--text-main);
+          word-break: break-word;
         }
 
-        .contact-link-value {
-          color: var(--text-main);
+        .contact-muted-note {
+          font-size: 0.94rem !important;
+          color: var(--text-muted) !important;
         }
 
         .contact-link-value:hover {
@@ -239,77 +259,59 @@ const Contact = ({ info }) => {
 
         .social-icons {
           display: flex;
-          gap: 1rem;
-          margin-top: 0.75rem;
+          gap: 0.75rem;
+          margin-top: 0.55rem;
           flex-wrap: wrap;
         }
 
         .social-icons a {
-          width: 42px;
-          height: 42px;
+          width: 40px;
+          height: 40px;
           border-radius: 50%;
-          background: rgba(255, 255, 255, 0.04);
+          background: var(--surface-subtle);
           border: 1px solid var(--glass-border);
-          transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.3s ease;
+          transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s ease, background 0.28s ease;
           display: flex;
           align-items: center;
           justify-content: center;
         }
 
         .social-icons a:hover {
-          transform: translateY(-5px) scale(1.08);
+          transform: translateY(-4px) scale(1.06);
           border-color: var(--primary);
+          background: var(--surface-subtle-hover);
         }
 
         .contact-form-wrapper {
-          padding: 3rem !important;
+          padding: 2.5rem !important;
         }
 
         .form-row {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 1.5rem;
-          margin-bottom: 1.5rem;
+          gap: 1.25rem;
         }
 
         .form-group {
-          margin-bottom: 1.5rem;
+          margin-bottom: 1.25rem;
         }
 
         .form-group label {
           display: block;
-          font-size: 0.9rem;
-          color: var(--text-muted);
-          margin-bottom: 0.5rem;
+          font-size: 0.88rem;
+          font-weight: 500;
+          color: var(--text-secondary);
+          margin-bottom: 0.45rem;
         }
 
-        .form-input,
-        .form-textarea {
-          background: rgba(255, 255, 255, 0.03);
-          border: 1px solid var(--glass-border);
-          padding: 1.2rem;
-          border-radius: 12px;
-          font-size: 1rem;
+        .submit-btn-wrap {
           width: 100%;
-          color: var(--text-main);
-          transition: var(--transition);
-        }
-
-        .form-input:focus,
-        .form-textarea:focus {
-          border-color: var(--primary);
-          background: rgba(255, 255, 255, 0.05);
-          outline: none;
         }
 
         .submit-btn {
           width: 100%;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          height: 55px;
-          font-size: 1.1rem;
-          gap: 1rem;
+          height: 52px;
+          font-size: 1.02rem;
         }
 
         .success-message {
@@ -317,8 +319,13 @@ const Contact = ({ info }) => {
           display: flex;
           flex-direction: column;
           align-items: center;
-          gap: 1.5rem;
-          animation: fadeIn 0.5s ease;
+          justify-content: center;
+          min-height: 280px;
+          gap: 1.25rem;
+        }
+
+        .success-message p {
+          color: var(--text-muted);
         }
 
         .error-text {
@@ -338,13 +345,14 @@ const Contact = ({ info }) => {
           }
 
           .contact-form-wrapper {
-            padding: 2rem !important;
+            padding: 1.85rem !important;
           }
         }
 
         @media (max-width: 600px) {
           .form-row {
             grid-template-columns: 1fr;
+            gap: 0;
           }
 
           .contact-info-card {

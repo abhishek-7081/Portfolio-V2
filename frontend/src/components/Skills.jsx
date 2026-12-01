@@ -24,31 +24,32 @@ import {
   SiTypescript,
   SiVite
 } from 'react-icons/si';
+import { SplitHeadline, StaggerGrid, StaggerItem } from './MotionPrimitives';
 import '../styles/global.css';
 
 const SKILL_ICON_MAP = [
-  { match: /react/, Icon: SiReact, color: '#61DAFB', surface: 'rgba(97, 218, 251, 0.14)' },
-  { match: /node/, Icon: SiNodedotjs, color: '#83CD29', surface: 'rgba(131, 205, 41, 0.14)' },
-  { match: /express/, Icon: SiExpress, color: '#E5E7EB', surface: 'rgba(229, 231, 235, 0.12)' },
-  { match: /mongo/, Icon: SiMongodb, color: '#47A248', surface: 'rgba(71, 162, 72, 0.14)' },
-  { match: /supabase/, Icon: SiSupabase, color: '#3ECF8E', surface: 'rgba(62, 207, 142, 0.14)' },
-  { match: /firebase/, Icon: SiFirebase, color: '#FFCA28', surface: 'rgba(255, 202, 40, 0.14)' },
-  { match: /javascript|\bjs\b/, Icon: SiJavascript, color: '#F7DF1E', surface: 'rgba(247, 223, 30, 0.14)' },
-  { match: /typescript|\bts\b/, Icon: SiTypescript, color: '#3178C6', surface: 'rgba(49, 120, 198, 0.14)' },
-  { match: /tailwind/, Icon: SiTailwindcss, color: '#38BDF8', surface: 'rgba(56, 189, 248, 0.14)' },
-  { match: /redux/, Icon: SiRedux, color: '#764ABC', surface: 'rgba(118, 74, 188, 0.14)' },
-  { match: /^git$|git\s|github/, Icon: SiGit, color: '#F05032', surface: 'rgba(240, 80, 50, 0.14)' },
-  { match: /github/, Icon: SiGithub, color: '#FFFFFF', surface: 'rgba(255, 255, 255, 0.1)' },
-  { match: /next/, Icon: SiNextdotjs, color: '#FFFFFF', surface: 'rgba(255, 255, 255, 0.1)' },
-  { match: /postgres|postgresql|sql/, Icon: SiPostgresql, color: '#336791', surface: 'rgba(51, 103, 145, 0.14)' },
-  { match: /prisma/, Icon: SiPrisma, color: '#5A67D8', surface: 'rgba(90, 103, 216, 0.14)' },
-  { match: /docker/, Icon: SiDocker, color: '#2496ED', surface: 'rgba(36, 150, 237, 0.14)' },
-  { match: /figma/, Icon: SiFigma, color: '#F24E1E', surface: 'rgba(242, 78, 30, 0.14)' },
-  { match: /vite/, Icon: SiVite, color: '#A855F7', surface: 'rgba(168, 85, 247, 0.14)' },
-  { match: /html/, Icon: SiHtml5, color: '#E34F26', surface: 'rgba(227, 79, 38, 0.14)' },
-  { match: /css/, Icon: SiCss, color: '#1572B6', surface: 'rgba(21, 114, 182, 0.14)' },
-  { match: /material ui|mui/, Icon: SiMui, color: '#007FFF', surface: 'rgba(0, 127, 255, 0.14)' },
-  { match: /postman|api|rest/, Icon: SiPostman, color: '#FF6C37', surface: 'rgba(255, 108, 55, 0.14)' }
+  { match: /react/, Icon: SiReact, color: '#38BDF8', surface: 'rgba(56, 189, 248, 0.14)' },
+  { match: /node/, Icon: SiNodedotjs, color: '#68A063', surface: 'rgba(104, 160, 99, 0.16)' },
+  { match: /express/, Icon: SiExpress, color: 'var(--text-main)', surface: 'var(--surface-subtle)' },
+  { match: /mongo/, Icon: SiMongodb, color: '#47A248', surface: 'rgba(71, 162, 72, 0.15)' },
+  { match: /supabase/, Icon: SiSupabase, color: '#10B981', surface: 'rgba(16, 185, 129, 0.15)' },
+  { match: /firebase/, Icon: SiFirebase, color: '#F59E0B', surface: 'rgba(245, 158, 11, 0.16)' },
+  { match: /javascript|\bjs\b/, Icon: SiJavascript, color: '#EAB308', surface: 'rgba(234, 179, 8, 0.16)' },
+  { match: /typescript|\bts\b/, Icon: SiTypescript, color: '#3178C6', surface: 'rgba(49, 120, 198, 0.16)' },
+  { match: /tailwind/, Icon: SiTailwindcss, color: '#0EA5E9', surface: 'rgba(14, 165, 233, 0.15)' },
+  { match: /redux/, Icon: SiRedux, color: '#764ABC', surface: 'rgba(118, 74, 188, 0.16)' },
+  { match: /github/, Icon: SiGithub, color: 'var(--text-main)', surface: 'var(--surface-subtle)' },
+  { match: /^git$|git\s/, Icon: SiGit, color: '#F05032', surface: 'rgba(240, 80, 50, 0.15)' },
+  { match: /next/, Icon: SiNextdotjs, color: 'var(--text-main)', surface: 'var(--surface-subtle)' },
+  { match: /postgres|postgresql|sql/, Icon: SiPostgresql, color: '#336791', surface: 'rgba(51, 103, 145, 0.16)' },
+  { match: /prisma/, Icon: SiPrisma, color: '#5A67D8', surface: 'rgba(90, 103, 216, 0.16)' },
+  { match: /docker/, Icon: SiDocker, color: '#2496ED', surface: 'rgba(36, 150, 237, 0.15)' },
+  { match: /figma/, Icon: SiFigma, color: '#F24E1E', surface: 'rgba(242, 78, 30, 0.15)' },
+  { match: /vite/, Icon: SiVite, color: '#A855F7', surface: 'rgba(168, 85, 247, 0.15)' },
+  { match: /html/, Icon: SiHtml5, color: '#E34F26', surface: 'rgba(227, 79, 38, 0.15)' },
+  { match: /css/, Icon: SiCss, color: '#2563EB', surface: 'rgba(37, 99, 235, 0.15)' },
+  { match: /material ui|mui/, Icon: SiMui, color: '#007FFF', surface: 'rgba(0, 127, 255, 0.15)' },
+  { match: /postman|api|rest/, Icon: SiPostman, color: '#FF6C37', surface: 'rgba(255, 108, 55, 0.15)' }
 ];
 
 const getSkillMeta = (skillName) => {
@@ -61,8 +62,8 @@ const getSkillMeta = (skillName) => {
 
   return {
     Icon: Zap,
-    color: '#FFD700',
-    surface: 'rgba(255, 215, 0, 0.14)'
+    color: 'var(--primary)',
+    surface: 'var(--tag-bg)'
   };
 };
 
@@ -74,48 +75,53 @@ const Skills = ({ skills }) => {
 
   return (
     <section id="skills" className="skills-section">
-      <div className="container fade-in">
-        <h2 className="section-title">Technical Expertise</h2>
-        <div className="skills-grid">
+      <div className="container">
+        <div className="section-header-group">
+          <span className="section-eyebrow">02 / Stack</span>
+          <SplitHeadline text="Technical Expertise" as="h2" className="section-title" />
+        </div>
+
+        <StaggerGrid className="skills-grid" stagger={0.045}>
           {displaySkills.map((skill) => {
-            const { Icon, color, surface } = getSkillMeta(skill);
+            const { Icon: SkillIcon, color, surface } = getSkillMeta(skill);
 
             return (
-              <div key={skill} className="skill-card glass-card hover-glow">
-                <div className="skill-icon-wrapper" style={{ background: surface, boxShadow: `inset 0 0 0 1px ${surface}` }}>
-                  <Icon size={34} color={color} />
+              <StaggerItem key={skill} className="skill-card glass-card">
+                <div
+                  className="skill-icon-wrapper"
+                  style={{
+                    background: surface,
+                    border: `1px solid ${surface}`
+                  }}
+                >
+                  <SkillIcon size={32} color={color} />
                 </div>
                 <h3 className="skill-name">{skill}</h3>
-              </div>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerGrid>
 
         <style>{`
           .skill-card {
             padding: 1.35rem;
-            gap: 1rem;
+            gap: 0.9rem;
+            text-align: center;
           }
 
           .skill-icon-wrapper {
-            width: 78px;
-            height: 78px;
-            border-radius: 22px;
+            width: 72px;
+            height: 72px;
+            border-radius: 20px;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            margin-bottom: 0.35rem;
-            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.35s ease;
           }
 
           .skill-card:hover .skill-icon-wrapper {
-            transform: translateY(-4px) scale(1.04);
-            box-shadow: 0 16px 28px rgba(15, 23, 42, 0.24);
-          }
-
-          .skill-name {
-            text-align: center;
-            font-size: 1rem;
+            transform: translateY(-4px) scale(1.06);
+            box-shadow: 0 12px 24px -8px var(--primary-glow);
           }
 
           @media (max-width: 480px) {
@@ -129,9 +135,9 @@ const Skills = ({ skills }) => {
             }
 
             .skill-icon-wrapper {
-              width: 64px;
-              height: 64px;
-              border-radius: 18px;
+              width: 60px;
+              height: 60px;
+              border-radius: 16px;
             }
           }
         `}</style>

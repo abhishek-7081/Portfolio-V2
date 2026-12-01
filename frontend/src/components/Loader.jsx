@@ -360,6 +360,45 @@ const ImageUploaderSkeleton = () => (
   </div>
 );
 
+const TimelineSkeleton = () => (
+  <div className="loader-home-screen" role="status" aria-label="Loading timeline">
+    <div className="loader-home-nav">
+      <div className="loader-home-nav-shell loader-panel">
+        <Line width={138} height={28} />
+        <div className="loader-home-nav-links">
+          {[64, 58, 58, 74, 92, 72, 74].map((width, index) => (
+            <Line key={index} width={width} height={16} />
+          ))}
+        </div>
+        <div className="loader-home-nav-actions">
+          <Line circle width={30} height={30} />
+          <Line circle width={30} height={30} />
+          <Line circle width={30} height={30} />
+        </div>
+      </div>
+    </div>
+
+    <main className="loader-home-main">
+      <SectionHeading titleWidth={300} />
+      <div className="loader-card-grid">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Panel key={index} className="loader-showcase-card">
+            <div className="loader-showcase-content">
+              <Line width="38%" height={24} />
+              <Line width="78%" height={28} />
+              <Line width="56%" height={18} />
+              <div className="loader-text-stack">
+                <Line height={14} />
+                <Line width="85%" height={14} />
+              </div>
+            </div>
+          </Panel>
+        ))}
+      </div>
+    </main>
+  </div>
+);
+
 const InlineSkeleton = () => (
   <div className="loader-inline-surface" role="status" aria-label="Loading content">
     <div className="loader-inline-stack">
@@ -386,6 +425,8 @@ const Loader = ({ variant = 'inline' }) => {
         return <AdminSettingsSkeleton />;
       case 'image-uploader':
         return <ImageUploaderSkeleton />;
+      case 'timeline':
+        return <TimelineSkeleton />;
       default:
         return <InlineSkeleton />;
     }
