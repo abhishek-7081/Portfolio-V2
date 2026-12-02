@@ -41,6 +41,29 @@ const portfolioInfoSchema = new mongoose.Schema({
   updated_at: { type: Date, default: Date.now }
 });
 
+const timelineSchema = new mongoose.Schema({
+  title: { type: String, required: true, trim: true },
+  description: { type: String, default: '' },
+  category: {
+    type: String,
+    enum: ['education', 'work', 'internship', 'project', 'leadership', 'achievement', 'milestone'],
+    default: 'milestone'
+  },
+  organization: { type: String, default: '' },
+  start_date: { type: String, default: '' },
+  end_date: { type: String, default: '' },
+  year: { type: String, default: '' },
+  location: { type: String, default: '' },
+  image_url: { type: String, default: '' },
+  highlighted: { type: Boolean, default: false },
+  display_order: { type: Number, default: 0 },
+  visible: { type: Boolean, default: true },
+  source: { type: String, default: 'custom' },
+  source_id: { type: String, default: '' },
+  created_at: { type: Date, default: Date.now },
+  updated_at: { type: Date, default: Date.now }
+});
+
 const adminSchema = new mongoose.Schema({
   username: { type: String, required: true, unique: true },
   password: { type: String, required: true }
@@ -59,4 +82,5 @@ adminSchema.methods.comparePassword = async function(candidatePassword) {
 export const Project = mongoose.model('Project', projectSchema);
 export const Certificate = mongoose.model('Certificate', certificateSchema);
 export const PortfolioInfo = mongoose.model('PortfolioInfo', portfolioInfoSchema);
+export const Timeline = mongoose.model('Timeline', timelineSchema);
 export const Admin = mongoose.model('Admin', adminSchema);

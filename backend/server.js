@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
-import { Admin, Project, Certificate, PortfolioInfo } from './models.js';
+import { Admin, Project, Certificate, PortfolioInfo, Timeline } from './models.js';
 
 // For Supabase
 // import { createClient } from '@supabase/supabase-js';
@@ -101,7 +101,8 @@ const verifyAdmin = async (req, res, next) => {
 const cache = {
   projects: null,
   certificates: null,
-  portfolioInfo: null
+  portfolioInfo: null,
+  timeline: null
 };
 const clearCache = (key) => { cache[key] = null; };
 
@@ -393,6 +394,179 @@ app.put('/api/portfolio-info', verifyAdmin, async (req, res) => {
     res.json({ ...normalizePortfolioInfo(updated.toObject()), id: updated._id.toString() });
   } catch (error) {
     res.status(500).json({ error: error.message });
+  }
+});
+
+// --- Timeline API ---
+const VALID_TIMELINE_CATEGORIES = new Set([
+  'education',
+  'work',
+  'internship',
+  'project',
+  'leadership',
+  'achievement',
+  'milestone'
+]);
+
+const extractTimelineYear = (startDate = '', endDate = '', explicitYear = '') => {
+  const custom = `${explicitYear ?? ''}`.trim();
+  if (custom) return custom;
+  const startMatch = `${startDate ?? ''}`.match(/\b(19|20)\d{2}\b/);
+  if (startMatch) return startMatch[0];
+  const endMatch = `${endDate ?? ''}`.match(/\b(19|20)\d{2}\b/);
+  if (endMatch) return endMatch[0];
+  return 'Milestone';
+};
+
+const sanitizeTimelinePayload = (body = {}, fallbackOrder = 0) => {
+  const start_date = `${body.start_date ?? ''}`.trim();
+  const end_date = `${body.end_date ?? ''}`.trim();
+  const category = VALID_TIMELINE_CATEGORIES.has(body.category) ? body.category : 'milestone';
+
+  return {
+    title: `${body.title ?? ''}`.trim(),
+    description: `${body.description ?? ''}`.trim(),
+    category,
+    organization: `${body.organization ?? ''}`.trim(),
+    start_date,
+    end_date,
+    year: extractTimelineYear(start_date, end_date, body.year),
+    location: `${body.location ?? ''}`.trim(),
+    image_url: `${body.image_url ?? ''}`.trim(),
+    highlighted: Boolean(body.highlighted),
+    display_order: Number.isFinite(Number(body.display_order)) ? Number(body.display_order) : fallbackOrder,
+    visible: body.visible !== undefined ? Boolean(body.visible) : true,
+    source: `${body.source ?? 'custom'}`.trim() || 'custom',
+    source_id: `${body.source_id ?? ''}`.trim(),
+    updated_at: new Date()
+  };
+};
+
+const fetchSortedTimeline = async () => {
+  if (cache.timeline) return cache.timeline;
+  const items = await Timeline.find().sort({ display_order: 1, created_at: 1 }).lean();
+  const mapped = items.map((item) => ({ ...item, id: item._id.toString() }));
+  cache.timeline = mapped;
+  return mapped;
+};
+
+app.get('/api/timeline', async (req, res) => {
+  try {
+    const items = await fetchSortedTimeline();
+    if (req.query.visibleOnly === 'true') {
+      return res.json(items.filter((item) => item.visible !== false));
+    }
+    return res.json(items);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/timeline', verifyAdmin, async (req, res) => {
+  try {
+    const existingCount = await Timeline.countDocuments();
+    const payload = sanitizeTimelinePayload(req.body, existingCount);
+    if (!payload.title) {
+      return res.status(400).json({ error: 'Title is required' });
+    }
+    const milestone = new Timeline(payload);
+    await milestone.save();
+    clearCache('timeline');
+    return res.status(201).json({ ...milestone.toObject(), id: milestone._id.toString() });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.post('/api/timeline/bulk', verifyAdmin, async (req, res) => {
+  try {
+    const incoming = Array.isArray(req.body?.items) ? req.body.items : [];
+    if (incoming.length === 0) {
+      return res.status(400).json({ error: 'No timeline items provided' });
+    }
+    const existingCount = await Timeline.countDocuments();
+    const docsToInsert = incoming
+      .map((item, idx) => sanitizeTimelinePayload(item, existingCount + idx))
+      .filter((item) => Boolean(item.title));
+
+    if (docsToInsert.length === 0) {
+      return res.status(400).json({ error: 'No valid timeline items with titles found' });
+    }
+
+    const created = await Timeline.insertMany(docsToInsert);
+    clearCache('timeline');
+    const mapped = created.map((doc) => ({ ...doc.toObject(), id: doc._id.toString() }));
+    return res.status(201).json(mapped);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/timeline/reorder', verifyAdmin, async (req, res) => {
+  try {
+    const orderedIds = Array.isArray(req.body?.orderedIds) ? req.body.orderedIds : [];
+    if (orderedIds.length === 0) {
+      return res.status(400).json({ error: 'orderedIds array is required' });
+    }
+
+    const validIds = orderedIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
+    if (validIds.length !== orderedIds.length) {
+      return res.status(400).json({ error: 'Invalid timeline milestone id in orderedIds' });
+    }
+
+    const now = new Date();
+    const bulkOps = validIds.map((id, index) => ({
+      updateOne: {
+        filter: { _id: id },
+        update: { $set: { display_order: index, updated_at: now } }
+      }
+    }));
+
+    await Timeline.bulkWrite(bulkOps);
+    clearCache('timeline');
+    const updatedList = await fetchSortedTimeline();
+    return res.json(updatedList);
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.put('/api/timeline/:id', verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid timeline milestone id' });
+    }
+    const existing = await Timeline.findById(req.params.id).lean();
+    if (!existing) {
+      return res.status(404).json({ error: 'Timeline milestone not found' });
+    }
+
+    const payload = sanitizeTimelinePayload({ ...existing, ...req.body }, existing.display_order);
+    if (!payload.title) {
+      return res.status(400).json({ error: 'Title is required' });
+    }
+
+    const updated = await Timeline.findByIdAndUpdate(req.params.id, payload, { new: true });
+    clearCache('timeline');
+    return res.json({ ...updated.toObject(), id: updated._id.toString() });
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
+  }
+});
+
+app.delete('/api/timeline/:id', verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid timeline milestone id' });
+    }
+    const deleted = await Timeline.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ error: 'Timeline milestone not found' });
+    }
+    clearCache('timeline');
+    return res.status(204).send();
+  } catch (error) {
+    return res.status(500).json({ error: error.message });
   }
 });
 

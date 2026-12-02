@@ -24,9 +24,8 @@ import {
 import { EASE_PREMIUM } from '../lib/motionConfig';
 import { api } from '../api/portfolioApi';
 import {
-  buildMilestonesFromPortfolio,
   getCategoryMeta,
-  loadStoredTimeline,
+  sortMilestones,
   TIMELINE_CATEGORIES
 } from '../lib/timelineData';
 import '../styles/global.css';
@@ -57,33 +56,205 @@ const buildSmoothCurvedPath = (points, width) => {
   return d;
 };
 
+const CurvedTimelineStage = ({ milestones, onSelect, shouldReduceMotion }) => {
+  const [svgData, setSvgData] = useState({ width: 0, height: 0, path: '' });
+  const stageRef = useRef(null);
+  const nodeRefs = useRef([]);
+
+  const measureCurve = useCallback(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl || milestones.length === 0) {
+      setSvgData({ width: 0, height: 0, path: '' });
+      return;
+    }
+
+    const stageRect = stageEl.getBoundingClientRect();
+    const points = milestones
+      .map((_, idx) => {
+        const dotEl = nodeRefs.current[idx];
+        if (!dotEl) return null;
+        const rect = dotEl.getBoundingClientRect();
+        return {
+          x: rect.left - stageRect.left + rect.width / 2,
+          y: rect.top - stageRect.top + rect.height / 2
+        };
+      })
+      .filter(Boolean);
+
+    if (points.length === 0) {
+      setSvgData({ width: 0, height: 0, path: '' });
+      return;
+    }
+
+    setSvgData({
+      width: stageRect.width,
+      height: stageRect.height,
+      path: buildSmoothCurvedPath(points, stageRect.width)
+    });
+  }, [milestones]);
+
+  useLayoutEffect(() => {
+    const stageEl = stageRef.current;
+    if (!stageEl) return undefined;
+
+    const rafId = window.requestAnimationFrame(measureCurve);
+    const handleResize = () => window.requestAnimationFrame(measureCurve);
+
+    let observer;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(handleResize);
+      observer.observe(stageEl);
+    }
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', handleResize);
+    };
+  }, [measureCurve]);
+
+  const { scrollYProgress } = useScroll({
+    target: stageRef,
+    offset: ['start 75%', 'end 68%']
+  });
+
+  const smoothPathLength = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 28,
+    restDelta: 0.001
+  });
+
+  return (
+    <div ref={stageRef} className="timeline-stage">
+      {/* Desktop Flowing Curved SVG Path */}
+      {svgData.path && (
+        <svg
+          className="timeline-curve-svg"
+          width={svgData.width}
+          height={svgData.height}
+          viewBox={`0 0 ${svgData.width} ${svgData.height}`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <defs>
+            <linearGradient id="timelineRibbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor="var(--primary)" />
+              <stop offset="50%" stopColor="var(--secondary)" />
+              <stop offset="100%" stopColor="var(--primary)" />
+            </linearGradient>
+            <filter id="timelineGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="5" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+
+          <path
+            d={svgData.path}
+            fill="none"
+            stroke="var(--glass-border)"
+            strokeWidth="3"
+            strokeDasharray="7 8"
+            strokeLinecap="round"
+          />
+
+          <Motion.path
+            d={svgData.path}
+            fill="none"
+            stroke="url(#timelineRibbonGrad)"
+            strokeWidth="4"
+            strokeLinecap="round"
+            filter="url(#timelineGlow)"
+            style={{ pathLength: shouldReduceMotion ? 1 : smoothPathLength }}
+          />
+        </svg>
+      )}
+
+      {/* Mobile Vertical Rail */}
+      <div className="timeline-mobile-rail" aria-hidden="true">
+        <Motion.div
+          className="timeline-mobile-rail-fill"
+          style={{ scaleY: shouldReduceMotion ? 1 : smoothPathLength }}
+        />
+      </div>
+
+      <div className="timeline-rows">
+        {milestones.map((milestone, index) => {
+          const isEven = index % 2 === 0;
+          const meta = getCategoryMeta(milestone.category);
+
+          return (
+            <Motion.div
+              key={milestone.id}
+              className={`timeline-row ${isEven ? 'is-left' : 'is-right'}`}
+              initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true, amount: 'some' }}
+              transition={{ duration: 0.55, delay: 0.04, ease: EASE_PREMIUM }}
+            >
+              <div className="timeline-slot timeline-slot--left">
+                {isEven ? (
+                  <TimelineCard milestone={milestone} onSelect={onSelect} />
+                ) : (
+                  <div className="timeline-year-callout timeline-year-callout--right">
+                    <span className="timeline-year-badge">{milestone.year}</span>
+                    {milestone.start_date && (
+                      <span className="timeline-date-sub">
+                        {[milestone.start_date, milestone.end_date].filter(Boolean).join(' — ')}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div className="timeline-center-col">
+                <div
+                  ref={(el) => {
+                    nodeRefs.current[index] = el;
+                  }}
+                  className={`timeline-node-dot ${isEven ? 'shift-left' : 'shift-right'} ${milestone.highlighted ? 'is-highlighted' : ''
+                    }`}
+                  style={{ '--node-color': meta.color }}
+                >
+                  <CategoryIconBadge category={milestone.category} size={17} />
+                </div>
+              </div>
+
+              <div className="timeline-slot timeline-slot--right">
+                {!isEven ? (
+                  <TimelineCard milestone={milestone} onSelect={onSelect} />
+                ) : (
+                  <div className="timeline-year-callout timeline-year-callout--left">
+                    <span className="timeline-year-badge">{milestone.year}</span>
+                    {milestone.start_date && (
+                      <span className="timeline-date-sub">
+                        {[milestone.start_date, milestone.end_date].filter(Boolean).join(' — ')}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            </Motion.div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};
+
 const Timeline = () => {
   const [milestones, setMilestones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState('all');
   const [selectedMilestone, setSelectedMilestone] = useState(null);
-  const [svgData, setSvgData] = useState({ width: 0, height: 0, path: '' });
 
-  const stageRef = useRef(null);
-  const nodeRefs = useRef([]);
   const shouldReduceMotion = useReducedMotion();
 
   const loadTimelineData = useCallback(async () => {
     setLoading(true);
     try {
-      const stored = loadStoredTimeline();
-      if (stored.initialized) {
-        setMilestones(stored.items);
-        return;
-      }
-
-      // Not customized in Admin yet: derive authentic milestones from real backend projects & certificates
-      const [projects, certificates] = await Promise.all([
-        api.getProjects().catch(() => []),
-        api.getCertificates().catch(() => [])
-      ]);
-      const derived = buildMilestonesFromPortfolio({ projects, certificates });
-      setMilestones(derived);
+      const items = await api.getTimeline(true);
+      setMilestones(Array.isArray(items) ? sortMilestones(items) : []);
     } catch (error) {
       console.error('Error loading timeline:', error);
       setMilestones([]);
@@ -94,18 +265,6 @@ const Timeline = () => {
 
   useEffect(() => {
     loadTimelineData();
-    const handleSync = () => {
-      const stored = loadStoredTimeline();
-      if (stored.initialized) {
-        setMilestones(stored.items);
-      }
-    };
-    window.addEventListener('portfolio-timeline-updated', handleSync);
-    window.addEventListener('storage', handleSync);
-    return () => {
-      window.removeEventListener('portfolio-timeline-updated', handleSync);
-      window.removeEventListener('storage', handleSync);
-    };
   }, [loadTimelineData]);
 
   const visibleMilestones = useMemo(
@@ -134,54 +293,6 @@ const Timeline = () => {
     [visibleMilestones]
   );
 
-  const measureCurve = useCallback(() => {
-    const stageEl = stageRef.current;
-    if (!stageEl || filteredMilestones.length === 0) {
-      setSvgData({ width: 0, height: 0, path: '' });
-      return;
-    }
-
-    const stageRect = stageEl.getBoundingClientRect();
-    const points = filteredMilestones
-      .map((_, idx) => {
-        const dotEl = nodeRefs.current[idx];
-        if (!dotEl) return null;
-        const rect = dotEl.getBoundingClientRect();
-        return {
-          x: rect.left - stageRect.left + rect.width / 2,
-          y: rect.top - stageRect.top + rect.height / 2
-        };
-      })
-      .filter(Boolean);
-
-    if (points.length === 0) {
-      setSvgData({ width: 0, height: 0, path: '' });
-      return;
-    }
-
-    const width = stageRect.width;
-    const height = stageRect.height;
-    const path = buildSmoothCurvedPath(points, width);
-    setSvgData({ width, height, path });
-  }, [filteredMilestones]);
-
-  useLayoutEffect(() => {
-    measureCurve();
-    const stageEl = stageRef.current;
-    if (!stageEl || typeof ResizeObserver === 'undefined') return undefined;
-
-    const observer = new ResizeObserver(() => {
-      measureCurve();
-    });
-    observer.observe(stageEl);
-    window.addEventListener('resize', measureCurve);
-
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measureCurve);
-    };
-  }, [measureCurve]);
-
   useEffect(() => {
     if (!selectedMilestone) return undefined;
     const previousOverflow = document.body.style.overflow;
@@ -197,17 +308,6 @@ const Timeline = () => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [selectedMilestone]);
-
-  const { scrollYProgress } = useScroll({
-    target: stageRef,
-    offset: ['start 72%', 'end 65%']
-  });
-
-  const smoothPathLength = useSpring(scrollYProgress, {
-    stiffness: 160,
-    damping: 28,
-    restDelta: 0.001
-  });
 
   if (loading) {
     return <Loader variant="timeline" />;
@@ -334,125 +434,11 @@ const Timeline = () => {
               </div>
             </Motion.div>
           ) : (
-            <div ref={stageRef} className="timeline-stage">
-              {/* Desktop Flowing Curved SVG Path */}
-              {svgData.path && (
-                <svg
-                  className="timeline-curve-svg"
-                  width={svgData.width}
-                  height={svgData.height}
-                  viewBox={`0 0 ${svgData.width} ${svgData.height}`}
-                  preserveAspectRatio="none"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id="timelineRibbonGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                      <stop offset="0%" stopColor="var(--primary)" />
-                      <stop offset="50%" stopColor="var(--secondary)" />
-                      <stop offset="100%" stopColor="var(--primary)" />
-                    </linearGradient>
-                    <filter id="timelineGlow" x="-20%" y="-20%" width="140%" height="140%">
-                      <feGaussianBlur stdDeviation="5" result="blur" />
-                      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                    </filter>
-                  </defs>
-
-                  {/* Base track */}
-                  <path
-                    d={svgData.path}
-                    fill="none"
-                    stroke="var(--glass-border)"
-                    strokeWidth="3"
-                    strokeDasharray="7 8"
-                    strokeLinecap="round"
-                  />
-
-                  {/* Scroll-animated glowing gradient curve */}
-                  <Motion.path
-                    d={svgData.path}
-                    fill="none"
-                    stroke="url(#timelineRibbonGrad)"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                    filter="url(#timelineGlow)"
-                    style={{ pathLength: shouldReduceMotion ? 1 : smoothPathLength }}
-                  />
-                </svg>
-              )}
-
-              {/* Mobile Vertical Rail */}
-              <div className="timeline-mobile-rail" aria-hidden="true">
-                <Motion.div
-                  className="timeline-mobile-rail-fill"
-                  style={{ scaleY: shouldReduceMotion ? 1 : smoothPathLength }}
-                />
-              </div>
-
-              <div className="timeline-rows">
-                {filteredMilestones.map((milestone, index) => {
-                  const isEven = index % 2 === 0;
-                  const meta = getCategoryMeta(milestone.category);
-
-                  return (
-                    <Motion.div
-                      key={milestone.id}
-                      className={`timeline-row ${isEven ? 'is-left' : 'is-right'}`}
-                      initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 28 }}
-                      whileInView={{ opacity: 1, y: 0 }}
-                      viewport={{ once: true, amount: 0.2 }}
-                      transition={{ duration: 0.55, delay: 0.04, ease: EASE_PREMIUM }}
-                    >
-                      {/* Left Column */}
-                      <div className="timeline-slot timeline-slot--left">
-                        {isEven ? (
-                          <TimelineCard milestone={milestone} onSelect={setSelectedMilestone} />
-                        ) : (
-                          <div className="timeline-year-callout timeline-year-callout--right">
-                            <span className="timeline-year-badge">{milestone.year}</span>
-                            {milestone.start_date && (
-                              <span className="timeline-date-sub">
-                                {[milestone.start_date, milestone.end_date].filter(Boolean).join(' — ')}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Center Node */}
-                      <div className="timeline-center-col">
-                        <div
-                          ref={(el) => {
-                            nodeRefs.current[index] = el;
-                          }}
-                          className={`timeline-node-dot ${isEven ? 'shift-left' : 'shift-right'} ${
-                            milestone.highlighted ? 'is-highlighted' : ''
-                          }`}
-                          style={{ '--node-color': meta.color }}
-                        >
-                          <CategoryIconBadge category={milestone.category} size={17} />
-                        </div>
-                      </div>
-
-                      {/* Right Column */}
-                      <div className="timeline-slot timeline-slot--right">
-                        {!isEven ? (
-                          <TimelineCard milestone={milestone} onSelect={setSelectedMilestone} />
-                        ) : (
-                          <div className="timeline-year-callout timeline-year-callout--left">
-                            <span className="timeline-year-badge">{milestone.year}</span>
-                            {milestone.start_date && (
-                              <span className="timeline-date-sub">
-                                {[milestone.start_date, milestone.end_date].filter(Boolean).join(' — ')}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </Motion.div>
-                  );
-                })}
-              </div>
-            </div>
+            <CurvedTimelineStage
+              milestones={filteredMilestones}
+              onSelect={setSelectedMilestone}
+              shouldReduceMotion={shouldReduceMotion}
+            />
           )}
         </div>
       </main>

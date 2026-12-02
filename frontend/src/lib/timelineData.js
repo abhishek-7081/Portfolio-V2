@@ -1,6 +1,3 @@
-export const TIMELINE_STORAGE_KEY = 'portfolio_timeline_milestones_v1';
-export const TIMELINE_INITIALIZED_KEY = 'portfolio_timeline_initialized_v1';
-
 export const TIMELINE_CATEGORIES = [
   { id: 'education', label: 'Education', color: '#38bdf8' },
   { id: 'work', label: 'Work Experience', color: '#8b5cf6' },
@@ -36,7 +33,7 @@ export const normalizeMilestone = (raw = {}, index = 0) => {
   const year = extractYearLabel(start_date, end_date, raw.year);
 
   return {
-    id: `${raw.id || `tl-${Date.now()}-${index}`}`,
+    id: `${raw.id || raw._id || `tl-${Date.now()}-${index}`}`,
     title: `${raw.title ?? ''}`.trim(),
     description: `${raw.description ?? ''}`.trim(),
     category: TIMELINE_CATEGORIES.some((c) => c.id === raw.category) ? raw.category : 'milestone',
@@ -124,33 +121,4 @@ export const buildMilestonesFromPortfolio = ({ projects = [], certificates = [] 
   }
 
   return sortMilestones(mapped);
-};
-
-export const loadStoredTimeline = () => {
-  try {
-    const initialized = localStorage.getItem(TIMELINE_INITIALIZED_KEY) === 'true';
-    const raw = localStorage.getItem(TIMELINE_STORAGE_KEY);
-    if (!raw) {
-      return { initialized, items: [] };
-    }
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      return { initialized, items: [] };
-    }
-    return { initialized, items: sortMilestones(parsed) };
-  } catch {
-    return { initialized: false, items: [] };
-  }
-};
-
-export const saveStoredTimeline = (items = []) => {
-  const normalized = sortMilestones(items);
-  try {
-    localStorage.setItem(TIMELINE_STORAGE_KEY, JSON.stringify(normalized));
-    localStorage.setItem(TIMELINE_INITIALIZED_KEY, 'true');
-    window.dispatchEvent(new CustomEvent('portfolio-timeline-updated', { detail: normalized }));
-  } catch (error) {
-    console.error('Failed to save timeline milestones to localStorage:', error);
-  }
-  return normalized;
 };

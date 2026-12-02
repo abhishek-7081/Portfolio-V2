@@ -1,12 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertCircle,
   ArrowDown,
   ArrowUp,
   Download,
   Edit2,
   Eye,
   EyeOff,
-  Info,
   Plus,
   RefreshCw,
   Sparkles,
@@ -15,14 +15,13 @@ import {
   X
 } from 'lucide-react';
 import { api } from '../api/portfolioApi';
+import { useAuth } from '../context/AuthContext';
 import ImageUploader from './ImageUploader';
 import TimelineCard from './TimelineCard';
 import {
   buildMilestonesFromPortfolio,
   getCategoryMeta,
-  loadStoredTimeline,
   normalizeMilestone,
-  saveStoredTimeline,
   sortMilestones,
   TIMELINE_CATEGORIES
 } from '../lib/timelineData';
@@ -46,50 +45,46 @@ const EMPTY_FORM = {
 const AdminTimeline = () => {
   const [milestones, setMilestones] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [statusNote, setStatusNote] = useState('');
+  const [errorNote, setErrorNote] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(EMPTY_FORM);
+  const { session } = useAuth();
 
   const showStatus = (msg) => {
+    setErrorNote('');
     setStatusNote(msg);
     window.setTimeout(() => {
       setStatusNote((prev) => (prev === msg ? '' : prev));
     }, 4000);
   };
 
-  const loadInitial = useCallback(async () => {
+  const showError = (msg) => {
+    setStatusNote('');
+    setErrorNote(msg);
+  };
+
+  const fetchTimeline = useCallback(async () => {
     setLoading(true);
+    setErrorNote('');
     try {
-      const stored = loadStoredTimeline();
-      if (stored.initialized) {
-        setMilestones(stored.items);
-      } else {
-        const [projects, certificates] = await Promise.all([
-          api.getProjects().catch(() => []),
-          api.getCertificates().catch(() => [])
-        ]);
-        const derived = buildMilestonesFromPortfolio({ projects, certificates });
-        setMilestones(derived);
-      }
+      const data = await api.getTimeline(false);
+      setMilestones(Array.isArray(data) ? sortMilestones(data) : []);
     } catch (error) {
-      console.error('Error initializing admin timeline:', error);
+      console.error('Error fetching timeline:', error);
+      showError(error.message || 'Failed to load timeline milestones from backend.');
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadInitial();
-  }, [loadInitial]);
-
-  const persistMilestones = (nextList, message) => {
-    const saved = saveStoredTimeline(nextList);
-    setMilestones(saved);
-    if (message) showStatus(message);
-  };
+    fetchTimeline();
+  }, [fetchTimeline]);
 
   const openCreateModal = () => {
     setEditingId(null);
@@ -114,59 +109,126 @@ const AdminTimeline = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    const entry = normalizeMilestone(
-      {
-        ...formData,
-        id: editingId || `tl-${Date.now()}`
-      },
-      editingId ? formData.display_order : milestones.length
-    );
+    setSaving(true);
+    setErrorNote('');
+    try {
+      const payload = {
+        title: formData.title,
+        description: formData.description,
+        category: formData.category,
+        organization: formData.organization,
+        start_date: formData.start_date,
+        end_date: formData.end_date,
+        year: formData.year,
+        location: formData.location,
+        image_url: formData.image_url,
+        highlighted: Boolean(formData.highlighted),
+        visible: Boolean(formData.visible),
+        display_order: editingId ? formData.display_order : milestones.length
+      };
 
-    if (editingId) {
-      const updated = milestones.map((item) => (item.id === editingId ? entry : item));
-      persistMilestones(updated, 'Milestone updated in browser storage.');
-    } else {
-      persistMilestones([...milestones, entry], 'Milestone added to browser storage.');
+      if (editingId) {
+        const updated = await api.updateTimelineItem(editingId, payload, session?.access_token);
+        setMilestones((prev) =>
+          sortMilestones(prev.map((item) => (item.id === editingId ? updated : item)))
+        );
+        showStatus('Milestone updated in database.');
+      } else {
+        const created = await api.createTimelineItem(payload, session?.access_token);
+        setMilestones((prev) => sortMilestones([...prev, created]));
+        showStatus('Milestone added to database.');
+      }
+
+      setIsModalOpen(false);
+      setEditingId(null);
+      setFormData(EMPTY_FORM);
+    } catch (error) {
+      showError(error.message || 'Failed to save milestone.');
+    } finally {
+      setSaving(false);
     }
-
-    setIsModalOpen(false);
-    setEditingId(null);
-    setFormData(EMPTY_FORM);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (!window.confirm('Delete this timeline milestone?')) return;
-    const filtered = milestones.filter((item) => item.id !== id);
-    persistMilestones(filtered, 'Milestone deleted from browser storage.');
+    setSaving(true);
+    try {
+      await api.deleteTimelineItem(id, session?.access_token);
+      setMilestones((prev) => sortMilestones(prev.filter((item) => item.id !== id)));
+      showStatus('Milestone deleted from database.');
+    } catch (error) {
+      showError(error.message || 'Failed to delete milestone.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleToggleVisible = (id) => {
-    const updated = milestones.map((item) =>
-      item.id === id ? { ...item, visible: !item.visible } : item
-    );
-    persistMilestones(updated, 'Milestone visibility updated in browser storage.');
+  const handleToggleVisible = async (item) => {
+    setSaving(true);
+    try {
+      const updated = await api.updateTimelineItem(
+        item.id,
+        { visible: !item.visible },
+        session?.access_token
+      );
+      setMilestones((prev) =>
+        sortMilestones(prev.map((m) => (m.id === item.id ? updated : m)))
+      );
+      showStatus(`Milestone ${updated.visible ? 'enabled' : 'hidden'} on public timeline.`);
+    } catch (error) {
+      showError(error.message || 'Failed to update visibility.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleToggleHighlight = (id) => {
-    const updated = milestones.map((item) =>
-      item.id === id ? { ...item, highlighted: !item.highlighted } : item
-    );
-    persistMilestones(updated, 'Milestone highlight updated in browser storage.');
+  const handleToggleHighlight = async (item) => {
+    setSaving(true);
+    try {
+      const updated = await api.updateTimelineItem(
+        item.id,
+        { highlighted: !item.highlighted },
+        session?.access_token
+      );
+      setMilestones((prev) =>
+        sortMilestones(prev.map((m) => (m.id === item.id ? updated : m)))
+      );
+      showStatus(
+        updated.highlighted ? 'Milestone highlighted.' : 'Milestone highlight removed.'
+      );
+    } catch (error) {
+      showError(error.message || 'Failed to update highlight status.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const handleMove = (index, direction) => {
+  const handleMove = async (index, direction) => {
     const targetIndex = index + direction;
     if (targetIndex < 0 || targetIndex >= milestones.length) return;
+
     const reordered = [...milestones];
     const [moved] = reordered.splice(index, 1);
     reordered.splice(targetIndex, 0, moved);
-    persistMilestones(reordered, 'Timeline order updated in browser storage.');
+    const orderedIds = reordered.map((m) => m.id);
+
+    // Optimistic update, then sync with backend
+    setMilestones(reordered.map((m, idx) => ({ ...m, display_order: idx })));
+    try {
+      const savedList = await api.reorderTimelineItems(orderedIds, session?.access_token);
+      setMilestones(sortMilestones(savedList));
+      showStatus('Timeline order saved.');
+    } catch (error) {
+      showError(error.message || 'Failed to save new order.');
+      fetchTimeline();
+    }
   };
 
   const handleSyncPortfolio = async () => {
     setSyncing(true);
+    setErrorNote('');
     try {
       const [projects, certificates] = await Promise.all([
         api.getProjects().catch(() => []),
@@ -184,14 +246,12 @@ const AdminTimeline = () => {
       if (freshItems.length === 0) {
         showStatus('All existing backend projects & certificates are already on the timeline.');
       } else {
-        const merged = sortMilestones([...milestones, ...freshItems]);
-        persistMilestones(
-          merged,
-          `Imported ${freshItems.length} item(s) from backend Projects & Certificates into browser storage.`
-        );
+        const created = await api.bulkCreateTimelineItems(freshItems, session?.access_token);
+        setMilestones((prev) => sortMilestones([...prev, ...created]));
+        showStatus(`Imported ${created.length} item(s) from Projects & Certificates into database.`);
       }
-    } catch {
-      showStatus('Could not sync from backend API.');
+    } catch (error) {
+      showError(error.message || 'Could not sync from backend API.');
     } finally {
       setSyncing(false);
     }
@@ -211,13 +271,20 @@ const AdminTimeline = () => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = (event) => {
+    reader.onload = async (event) => {
       try {
         const parsed = JSON.parse(event.target?.result || '[]');
-        if (!Array.isArray(parsed)) throw new Error('Invalid JSON');
-        persistMilestones(parsed, `Imported ${parsed.length} milestone(s) into browser storage.`);
-      } catch {
-        alert('Invalid JSON file. Please choose an exported timeline JSON file.');
+        if (!Array.isArray(parsed) || parsed.length === 0) {
+          throw new Error('JSON must be a non-empty array of milestones.');
+        }
+        setSaving(true);
+        const created = await api.bulkCreateTimelineItems(parsed, session?.access_token);
+        setMilestones((prev) => sortMilestones([...prev, ...created]));
+        showStatus(`Imported ${created.length} milestone(s) into database.`);
+      } catch (error) {
+        showError(error.message || 'Invalid JSON file.');
+      } finally {
+        setSaving(false);
       }
     };
     reader.readAsText(file);
@@ -236,23 +303,16 @@ const AdminTimeline = () => {
 
   return (
     <div className="admin-timeline">
-      {/* Honest Backend Limitation Notice */}
-      <div className="timeline-notice glass-card">
-        <Info size={20} className="notice-icon" />
-        <div>
-          <strong>Client-Side Timeline Persistence Notice</strong>
-          <p>
-            The existing backend does not provide a <code>/api/timeline</code> endpoint or schema.
-            Milestone images upload directly to the backend via <code>POST /api/upload</code>, and you can
-            sync real Projects &amp; Certificates from MongoDB. Milestone entries, visibility, highlights,
-            and ordering are saved locally in this browser&apos;s storage (use Export/Import JSON to back up).
-          </p>
-        </div>
-      </div>
-
       {statusNote && (
         <div className="timeline-status-banner" role="status">
           {statusNote}
+        </div>
+      )}
+
+      {errorNote && (
+        <div className="timeline-error-banner" role="alert">
+          <AlertCircle size={17} />
+          <span>{errorNote}</span>
         </div>
       )}
 
@@ -270,7 +330,7 @@ const AdminTimeline = () => {
             type="button"
             className="btn btn-outline btn-sm"
             onClick={handleSyncPortfolio}
-            disabled={syncing || loading}
+            disabled={syncing || loading || saving}
           >
             <RefreshCw size={15} className={syncing ? 'spin-icon' : ''} />
             <span>{syncing ? 'Syncing...' : 'Sync Projects & Certs'}</span>
@@ -302,7 +362,7 @@ const AdminTimeline = () => {
             <input type="file" accept="application/json" style={{ display: 'none' }} onChange={handleImportJson} />
           </label>
 
-          <button type="button" className="btn btn-primary" onClick={openCreateModal}>
+          <button type="button" className="btn btn-primary" onClick={openCreateModal} disabled={saving}>
             <Plus size={17} />
             <span>Add Milestone</span>
           </button>
@@ -318,7 +378,7 @@ const AdminTimeline = () => {
         <div className="glass-card" style={{ padding: '2.5rem', textAlign: 'center' }}>
           <h3 style={{ marginBottom: '0.5rem' }}>No Timeline Milestones Yet</h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-            Add a custom milestone or click &ldquo;Sync Projects &amp; Certs&rdquo; to populate from your existing backend data.
+            Add a custom milestone or click &ldquo;Sync Projects &amp; Certs&rdquo; to import from your existing Projects and Certificates.
           </p>
           <button type="button" className="btn btn-primary" onClick={openCreateModal}>
             <Plus size={17} /> Add First Milestone
@@ -342,7 +402,7 @@ const AdminTimeline = () => {
                       type="button"
                       className="icon-btn"
                       onClick={() => handleMove(index, -1)}
-                      disabled={index === 0}
+                      disabled={index === 0 || saving}
                       aria-label="Move milestone up"
                       title="Move Up"
                     >
@@ -352,7 +412,7 @@ const AdminTimeline = () => {
                       type="button"
                       className="icon-btn"
                       onClick={() => handleMove(index, 1)}
-                      disabled={index === milestones.length - 1}
+                      disabled={index === milestones.length - 1 || saving}
                       aria-label="Move milestone down"
                       title="Move Down"
                     >
@@ -403,7 +463,8 @@ const AdminTimeline = () => {
                   <button
                     type="button"
                     className={`btn btn-outline btn-sm ${item.highlighted ? 'is-active-toggle' : ''}`}
-                    onClick={() => handleToggleHighlight(item.id)}
+                    onClick={() => handleToggleHighlight(item)}
+                    disabled={saving}
                     title={item.highlighted ? 'Remove highlight' : 'Highlight milestone'}
                   >
                     <Sparkles size={15} />
@@ -413,7 +474,8 @@ const AdminTimeline = () => {
                   <button
                     type="button"
                     className="btn btn-outline btn-sm"
-                    onClick={() => handleToggleVisible(item.id)}
+                    onClick={() => handleToggleVisible(item)}
+                    disabled={saving}
                     title={item.visible ? 'Hide from /timeline' : 'Show on /timeline'}
                   >
                     {item.visible ? <Eye size={15} /> : <EyeOff size={15} />}
@@ -424,6 +486,7 @@ const AdminTimeline = () => {
                     type="button"
                     className="btn btn-outline btn-sm"
                     onClick={() => openEditModal(item)}
+                    disabled={saving}
                   >
                     <Edit2 size={15} />
                     <span>Edit</span>
@@ -433,6 +496,7 @@ const AdminTimeline = () => {
                     type="button"
                     className="btn btn-outline btn-sm danger-btn"
                     onClick={() => handleDelete(item.id)}
+                    disabled={saving}
                   >
                     <Trash2 size={15} />
                     <span>Delete</span>
@@ -596,8 +660,8 @@ const AdminTimeline = () => {
                 </div>
 
                 <div className="modal-links" style={{ marginTop: '1.25rem' }}>
-                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }}>
-                    {editingId ? 'Save Milestone' : 'Add Milestone'}
+                  <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={saving}>
+                    {saving ? 'Saving...' : editingId ? 'Save Milestone' : 'Add Milestone'}
                   </button>
                   <button
                     type="button"
@@ -655,39 +719,26 @@ const AdminTimeline = () => {
       )}
 
       <style>{`
-        .timeline-notice {
-          display: flex;
-          align-items: flex-start;
-          gap: 1rem;
-          padding: 1.15rem 1.35rem !important;
-          margin-bottom: 1.5rem;
-          border-color: rgba(var(--secondary-rgb), 0.35);
-          background: rgba(var(--secondary-rgb), 0.08);
-        }
-
-        .timeline-notice:hover {
-          transform: none;
-        }
-
-        .notice-icon {
-          color: var(--secondary);
-          flex-shrink: 0;
-          margin-top: 0.15rem;
-        }
-
-        .timeline-notice p {
-          color: var(--text-secondary);
-          font-size: 0.88rem;
-          margin-top: 0.25rem;
-          line-height: 1.55;
-        }
-
         .timeline-status-banner {
-          padding: 0.8rem 1.1rem;
+          padding: 0.85rem 1.15rem;
           border-radius: 12px;
           background: var(--tag-bg);
           border: 1px solid var(--tag-border);
           color: var(--primary);
+          font-size: 0.9rem;
+          font-weight: 500;
+          margin-bottom: 1.25rem;
+        }
+
+        .timeline-error-banner {
+          display: flex;
+          align-items: center;
+          gap: 0.6rem;
+          padding: 0.85rem 1.15rem;
+          border-radius: 12px;
+          background: rgba(239, 68, 68, 0.12);
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          color: #ef4444;
           font-size: 0.9rem;
           font-weight: 500;
           margin-bottom: 1.25rem;
